@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sharpen Up Pro – free image upscaler</title>
+<meta name="claude:search" content="A free image upscaler that runs entirely in the browser. Drop in a photo, pick 2x, 3x or 4x, adjust sharpening, and compare before and after with a slider. Similar to Upscayl or an online photo enlarger, but uses Lanczos resampling, noise cleanup and halo-safe sharpening rather than AI models.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap">
+<style>
+:root{--bg:#b6ff3b;--panel:#ffe94d;--ink:#000;--mute:#000;--line:#000;--acc:#ff2e93;--acc-ink:#000;--stage:#7df9ff;--sh:#000;--page:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#2a0a3d;--panel:#ff9f1c;--stage:#1b998b;--sh:#b6ff3b;--page:#fffbe6}}
+:root[data-theme="dark"]{--bg:#2a0a3d;--panel:#ff9f1c;--stage:#1b998b;--sh:#b6ff3b;--page:#fffbe6}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Space Mono","Courier New",monospace;
+background-image:repeating-linear-gradient(45deg,transparent 0 22px,rgba(0,0,0,.07) 22px 24px)}
+main{max-width:940px;margin:0 auto;padding:26px 14px 50px}
+h1{font:400 clamp(2.4rem,9vw,4.6rem)/.95 "Archivo Black",Impact,sans-serif;margin:6px 0 14px;display:inline-block;
+background:#000;color:var(--page);padding:6px 16px 10px;transform:rotate(-2deg);box-shadow:8px 8px 0 var(--acc);text-transform:uppercase;letter-spacing:-.03em}
+.sub{display:block;max-width:46ch;margin:10px 0 24px 10px;padding:8px 12px;background:var(--page);border:4px solid #000;
+box-shadow:6px 6px 0 var(--sh);transform:rotate(.7deg);font-weight:700}
+.box{background:var(--panel);border:5px solid #000;padding:18px;box-shadow:12px 12px 0 var(--sh);transform:rotate(-.4deg)}
+#drop{display:block;border:5px dashed #000;padding:34px 14px;text-align:center;cursor:pointer;color:#000;
+background:repeating-linear-gradient(-45deg,var(--page) 0 14px,#ffd0ea 14px 28px);font-weight:700}
+#drop strong{font:400 1.5rem "Archivo Black",Impact,sans-serif;text-transform:uppercase}
+#drop:hover,#drop.on,#drop:focus-within{background:var(--acc);border-style:solid}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:22px;margin-top:20px;align-items:flex-end}
+.ctl{flex:1 1 210px}
+.ctl label{display:flex;justify-content:space-between;font-weight:700;margin-bottom:8px;text-transform:uppercase;font-size:.85rem}
+.ctl output{background:#000;color:var(--page);padding:0 7px;font-weight:700}
+input[type=range]{width:100%;accent-color:#ff2e2e;height:26px}
+.seg{display:flex;border:4px solid #000;background:var(--page);box-shadow:5px 5px 0 var(--sh)}
+.seg button{flex:1;padding:10px 4px;border:0;border-right:4px solid #000;background:transparent;color:#000;font:700 .9rem "Space Mono",monospace;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:#000;color:#ffe94d}
+.go{padding:14px 28px;border:5px solid #000;background:var(--acc);color:#000;font:400 1.3rem "Archivo Black",Impact,sans-serif;text-transform:uppercase;
+cursor:pointer;box-shadow:7px 7px 0 #000;transform:rotate(1.5deg)}
+.go:hover{background:#ff2e2e;color:#fff}
+.go:active{transform:translate(5px,5px) rotate(1.5deg);box-shadow:2px 2px 0 #000}
+.go:disabled{background:#bbb;color:#555;cursor:not-allowed;box-shadow:7px 7px 0 #777}
+:focus-visible{outline:4px solid #0033ff;outline-offset:3px}
+#stage{position:relative;margin-top:30px;background:var(--stage);border:6px solid #000;box-shadow:12px 12px 0 var(--acc);display:none;touch-action:pan-y;transform:rotate(.5deg)}
+#stage img{display:block;width:100%;height:auto;user-select:none}
+#top{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+#bar{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#000;pointer-events:none}
+#knob{position:absolute;top:50%;left:50%;width:40px;height:40px;margin:-20px;background:#ff2e93;border:5px solid #000;transform:rotate(45deg)}
+#cmp{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.tag{position:absolute;top:0;padding:3px 10px;background:#000;color:#ffe94d;font-weight:700;text-transform:uppercase;font-size:.8rem}
+#status{margin:18px 0 0;padding:6px 10px;background:#000;color:#b6ff3b;min-height:2em;font-weight:700}
+.note{margin-top:22px;padding:10px 12px;background:var(--page);border:4px solid #000;box-shadow:5px 5px 0 var(--sh);font-size:.88rem}
+@media (prefers-reduced-motion:reduce){.go:active{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Sharpen<br>Up!!</h1>
+<p class="sub">Make small pictures big. 2×, 3×, 4× or 8×. Stays on your device. No signup, no cloud, no nonsense.</p>
+
+<div class="box">
+  <label id="drop" for="file"><strong>Drop a picture here</strong><br>or click to pick one (JPG, PNG, WebP)</label>
+  <input id="file" type="file" accept="image/*">
+  <div class="row">
+    <div class="ctl"><label id="pl">Preset</label>
+      <div class="seg" role="group" aria-labelledby="pl" id="presets">
+        <button type="button" data-p="photo" aria-pressed="true">Photo</button>
+        <button type="button" data-p="art" aria-pressed="false">Art / anime</button>
+        <button type="button" data-p="old" aria-pressed="false">Old / blurry</button>
+      </div></div>
+    <div class="ctl"><label id="sl">Enlarge by</label>
+      <div class="seg" role="group" aria-labelledby="sl" id="scales">
+        <button type="button" data-s="2" aria-pressed="true">2×</button>
+        <button type="button" data-s="3" aria-pressed="false">3×</button>
+        <button type="button" data-s="4" aria-pressed="false">4×</button>
+        <button type="button" data-s="8" aria-pressed="false">8×</button>
+      </div></div>
+  </div>
+  <div class="row">
+    <div class="ctl"><label for="dn">Noise cleanup <output id="dnv"></output></label>
+      <input id="dn" type="range" min="0" max="100" value="0"></div>
+    <div class="ctl"><label for="amt">Sharpening <output id="amtv"></output></label>
+      <input id="amt" type="range" min="0" max="250" value="80"></div>
+    <div class="ctl"><label for="rad">Detail size <output id="radv"></output></label>
+      <input id="rad" type="range" min="1" max="4" step="0.5" value="1.5"></div>
+    <div class="ctl"><label for="thr">Protect smooth areas <output id="thrv"></output></label>
+      <input id="thr" type="range" min="0" max="20" value="3"></div>
+    <button class="go" id="go" disabled>Upscale</button>
+  </div>
+  <p id="status" role="status" aria-live="polite">Pick an image to begin.</p>
+</div>
+
+<div id="stage">
+  <img id="base" alt="Original image">
+  <img id="top" alt="Upscaled image">
+  <div id="bar"><div id="knob"></div></div>
+  <span class="tag" style="left:10px">Original</span>
+  <span class="tag" id="tagup" style="right:10px">Upscaled</span>
+  <input id="cmp" type="range" min="0" max="100" value="50" aria-label="Compare original and upscaled">
+</div>
+
+<p class="note" id="save" hidden>To save the result: right-click the image and choose “Save image as”, or press and hold on a phone.</p>
+<p class="note">This tool enlarges with Lanczos-3 resampling, optional edge-preserving noise cleanup, and sharpening that skips flat areas and limits halos. It does not invent new detail the way AI tools such as Upscayl do, so results are clean and sharp but not magical. For real AI restoration, use Upscayl or Real-ESRGAN on your own computer.</p>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var file=$('file'),drop=$('drop'),go=$('go'),st=$('status'),stage=$('stage'),base=$('base'),top_=$('top'),cmp=$('cmp'),bar=$('bar');
+var scale=2,src=null,MAXPX=40e6;
+var P={photo:{dn:0,amt:80,rad:1.5,thr:3},art:{dn:20,amt:150,rad:1,thr:0},old:{dn:45,amt:130,rad:2,thr:4}};
+var fmt={dn:function(v){return v+'%'},amt:function(v){return v+'%'},rad:function(v){return v+' px'},thr:function(v){return v}};
+['dn','amt','rad','thr'].forEach(function(k){var e=$(k),o=$(k+'v');var u=function(){o.textContent=fmt[k](e.value)};e.oninput=u;u()});
+function seg(id,fn){var bs=document.querySelectorAll('#'+id+' button');bs.forEach(function(b){b.onclick=function(){bs.forEach(function(x){x.setAttribute('aria-pressed',x===b)});fn(b)}})}
+seg('scales',function(b){scale=+b.dataset.s});
+seg('presets',function(b){var p=P[b.dataset.p];for(var k in p){$(k).value=p[k];$(k).oninput()}});
+function setPos(){var v=cmp.value;top_.style.clipPath='inset(0 0 0 '+v+'%)';bar.style.left=v+'%'}
+cmp.oninput=setPos;
+
+['dragenter','dragover'].forEach(function(e){drop.addEventListener(e,function(ev){ev.preventDefault();drop.classList.add('on')})});
+['dragleave','drop'].forEach(function(e){drop.addEventListener(e,function(ev){ev.preventDefault();drop.classList.remove('on')})});
+drop.addEventListener('drop',function(ev){if(ev.dataTransfer.files[0])load(ev.dataTransfer.files[0])});
+file.onchange=function(){if(file.files[0])load(file.files[0])};
+function load(f){
+  if(!/^image\//.test(f.type)){st.textContent='That file is not an image. Choose a JPG, PNG or WebP.';return}
+  var r=new FileReader();
+  r.onload=function(){var im=new Image();
+    im.onload=function(){src=im;base.src=r.result;showResult(false);stage.style.display='block';go.disabled=false;
+      st.textContent=im.naturalWidth+' × '+im.naturalHeight+' px loaded. Press Upscale.'};
+    im.onerror=function(){st.textContent='Could not read that image. Try another file.'};
+    im.src=r.result};
+  r.readAsDataURL(f);
+}
+function showResult(on){var d=on?'':'none';top_.style.display=on?'block':'none';cmp.style.display=d;bar.style.display=d;$('tagup').style.display=d;$('save').hidden=!on}
+var tick=function(){return new Promise(function(r){setTimeout(r,0)})};
+
+function weights(ns,nd){
+  var ratio=nd/ns,w=new Float32Array(nd*6),st=new Int32Array(nd);
+  for(var o=0;o<nd;o++){var c=(o+.5)/ratio-.5,s0=Math.floor(c)-2,sum=0;st[o]=s0;
+    for(var t=0;t<6;t++){var x=c-(s0+t),v=0;
+      if(x===0)v=1;else if(Math.abs(x)<3){var p=Math.PI*x;v=3*Math.sin(p)*Math.sin(p/3)/(p*p)}
+      w[o*6+t]=v;sum+=v}
+    for(t=0;t<6;t++)w[o*6+t]/=sum}
+  return {w:w,s:st}
+}
+async function lanczos(d,sw,sh,tw,th,prog){
+  var wx=weights(sw,tw),wy=weights(sh,th),tmp=new Uint8ClampedArray(tw*sh*4),y,o,t,c,acc,i;
+  for(y=0;y<sh;y++){
+    for(o=0;o<tw;o++){var s0=wx.s[o];
+      for(c=0;c<4;c++){acc=0;
+        for(t=0;t<6;t++){var k=Math.min(sw-1,Math.max(0,s0+t));acc+=wx.w[o*6+t]*d[(y*sw+k)*4+c]}
+        tmp[(y*tw+o)*4+c]=acc}}
+    if(y%64===63){prog(.5*y/sh);await tick()}}
+  var out=new Uint8ClampedArray(tw*th*4),buf=new Float32Array(tw*4),rl=tw*4;
+  for(var oy=0;oy<th;oy++){buf.fill(0);var r0=wy.s[oy];
+    for(t=0;t<6;t++){var w=wy.w[oy*6+t],row=Math.min(sh-1,Math.max(0,r0+t))*rl;
+      for(i=0;i<rl;i++)buf[i]+=w*tmp[row+i]}
+    out.set(buf,oy*rl);
+    if(oy%64===63){prog(.5+.35*oy/th);await tick()}}
+  return out
+}
+function denoise(d,w,h,str){
+  var sg=4+str*.6,k=1/(2*sg*sg),o=new Uint8ClampedArray(d.length);
+  for(var y=0;y<h;y++)for(var x=0;x<w;x++){var p=(y*w+x)*4,sr=0,sg_=0,sb=0,sw=0;
+    for(var dy=-1;dy<=1;dy++){var yy=Math.min(h-1,Math.max(0,y+dy));
+      for(var dx=-1;dx<=1;dx++){var xx=Math.min(w-1,Math.max(0,x+dx)),q=(yy*w+xx)*4;
+        var df=(Math.abs(d[q]-d[p])+Math.abs(d[q+1]-d[p+1])+Math.abs(d[q+2]-d[p+2]))/3;
+        var wt=Math.exp(-df*df*k)*(dx||dy?.7:1);sr+=wt*d[q];sg_+=wt*d[q+1];sb+=wt*d[q+2];sw+=wt}}
+    o[p]=sr/sw;o[p+1]=sg_/sw;o[p+2]=sb/sw;o[p+3]=d[p+3]}
+  return o
+}
+function pass(s,d,w,h,r,hor){
+  var n=hor?w:h,lines=hor?h:w,sd=hor?4:4*w,ls=hor?4*w:4,div=2*r+1;
+  for(var l=0;l<lines;l++){var b=l*ls;
+    for(var c=0;c<3;c++){var sum=0,i;
+      for(i=-r;i<=r;i++){sum+=s[b+Math.min(n-1,Math.max(0,i))*sd+c]}
+      for(i=0;i<n;i++){d[b+i*sd+c]=sum/div;
+        sum+=s[b+Math.min(n-1,i+r+1)*sd+c]-s[b+Math.max(0,i-r)*sd+c]}}}
+}
+async function sharpen(o,w,h,amt,rad,thr,prog){
+  var a=new Uint8ClampedArray(o),b=new Uint8ClampedArray(o.length),r=Math.max(1,Math.round(rad*(w>3000?1.5:1))),k,i,c,LIM=55;
+  for(k=0;k<2;k++){pass(a,b,w,h,r,true);await tick();pass(b,a,w,h,r,false);await tick();prog(.85+.05*(k+1))}
+  for(i=0;i<o.length;i+=4)for(c=0;c<3;c++){var df=o[i+c]-a[i+c],m=Math.abs(df);
+    if(m<=thr)continue;
+    var g=thr?Math.min(1,(m-thr)/thr):1,v=amt*df*g;
+    o[i+c]+=v>LIM?LIM:v<-LIM?-LIM:v}
+}
+
+go.onclick=async function(){
+  if(!src)return;go.disabled=true;
+  var prog=function(f){st.textContent='Working… '+Math.round(f*100)+'%'};prog(0);await tick();
+  try{
+    var sw=src.naturalWidth,sh=src.naturalHeight,s=scale;
+    while(sw*s*sh*s>MAXPX&&s>1)s--;
+    var tw=sw*s,th=sh*s,c0=document.createElement('canvas');c0.width=sw;c0.height=sh;
+    var x0=c0.getContext('2d');x0.drawImage(src,0,0);
+    var d=x0.getImageData(0,0,sw,sh).data,dn=+$('dn').value;
+    if(dn>0)d=denoise(d,sw,sh,dn);
+    var out=await lanczos(d,sw,sh,tw,th,prog),amt=$('amt').value/100;
+    if(amt>0)await sharpen(out,tw,th,amt,+$('rad').value,+$('thr').value,prog);
+    var c=document.createElement('canvas');c.width=tw;c.height=th;
+    c.getContext('2d').putImageData(new ImageData(out,tw,th),0,0);
+    top_.src=c.toDataURL('image/png');
+    showResult(true);stage.style.display='block';cmp.value=50;setPos();
+    st.textContent='Done: '+tw+' × '+th+' px ('+s+'×).'+(s<scale?' Reduced from '+scale+'× to stay under 40 megapixels.':'')
+  }catch(e){st.textContent='This image is too large for your browser’s memory. Try a smaller image or a lower scale.'}
+  go.disabled=false;
+};
+})();
+</script>
+</body>
+</html>
