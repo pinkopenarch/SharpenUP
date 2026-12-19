@@ -7,6 +7,7 @@ Examples:
   python enhance.py photo.jpg --scale 4 --model photo
   python enhance.py art.png --model anime --scale 2
   python enhance.py ./my_folder --scale 4 --natural 0.15
+  python enhance.py photo.jpg --scale 2 --grade film --grain 0.4 --texture paper --bg blur
 """
 import argparse
 import sys
@@ -15,8 +16,10 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 from spandrel import ModelLoader
+
+from colorgrade import LOOKS, add_effect_args, color_grade, finish, make_mask
 
 GH = "https://github.com/xinntao/Real-ESRGAN/releases/download"
 MODELS = {
@@ -113,12 +116,15 @@ def process(path, outdir, model, device, dtype, args):
     img = ImageOps.exif_transpose(Image.open(path))
     alpha = img.getchannel("A") if img.mode in ("RGBA", "LA", "PA") else None
     rgb = img.convert("RGB")
+    if args.grade != "none":
+        rgb = color_grade(rgb, args.grade, args.grade_strength)
+    bgmask = make_mask(rgb, args)
     w, h = rgb.size
     tw, th = round(w * args.scale), round(h * args.scale)
     print(f"{path.name}: {w}x{h} -> {tw}x{th}")
 
     arr = np.asarray(rgb)
-    sr = enhance_array(model, arr, device, dtype, args.tile, args.overlap, args.scale)
+    sr = arr if args.scale <= 1 else enhance_array(model, arr, device, dtype, args.tile, args.overlap, args.scale)
     result = Image.fromarray(sr)
     if result.size != (tw, th):
         result = result.resize((tw, th), Image.LANCZOS)
@@ -127,11 +133,13 @@ def process(path, outdir, model, device, dtype, args):
         classic = rgb.resize((tw, th), Image.LANCZOS)
         result = Image.blend(result, classic, args.natural)
 
+    result = finish(result, bgmask, args)  # background first, grain and texture last
     if alpha is not None:
-        result.putalpha(alpha.resize((tw, th), Image.LANCZOS))
+        result = result.convert("RGBA")
+        result.putalpha(ImageChops.multiply(result.getchannel("A"), alpha.resize((tw, th), Image.LANCZOS)))
 
-    ext = ".png" if alpha is not None or args.format == "png" else ".jpg"
-    dest = outdir / f"{path.stem}_x{args.scale:g}{ext}"
+    ext = ".png" if result.mode == "RGBA" or args.format == "png" else ".jpg"
+    dest = outdir / f"{path.stem}_x{args.scale:g}{'' if args.grade == 'none' else '_' + args.grade}{ext}"
     if ext == ".jpg":
         result.save(dest, quality=98, subsampling=0)
     else:
@@ -155,11 +163,15 @@ def main():
     ap = argparse.ArgumentParser(description="Local AI image upscaler (Real-ESRGAN)")
     ap.add_argument("inputs", nargs="*", help="image files or folders")
     ap.add_argument("--model", choices=MODELS, default="photo")
-    ap.add_argument("--scale", type=float, default=4.0, help="output scale, e.g. 2, 3, 4, 8 (default 4)")
+    ap.add_argument("--scale", type=float, default=4.0, help="output scale, e.g. 2, 3, 4, 8 (default 4). 1 = colour grade only")
     ap.add_argument("--natural", type=float, default=0.0,
                     help="0 to 0.5: blend in plain resize for a more natural look (try 0.15)")
     ap.add_argument("--tile", type=int, default=0, help="tile size (0 = auto). Lower it if memory runs out")
     ap.add_argument("--overlap", type=int, default=24, help="tile padding in pixels")
+    ap.add_argument("--grade", choices=["none"] + list(LOOKS), default="none",
+                    help="auto colour grade: auto, cinematic, warm, cool, vivid, film, bw")
+    ap.add_argument("--grade-strength", type=float, default=0.8, help="0 to 1 (default 0.8)")
+    add_effect_args(ap)
     ap.add_argument("--format", choices=["png", "jpg"], default="png")
     ap.add_argument("--out", default="enhanced", help="output folder")
     ap.add_argument("--cpu", action="store_true", help="force CPU")
@@ -196,7 +208,7 @@ def main():
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
 
-    model, dtype = load_model(args.model, device, args.fp32)
+    model, dtype = load_model(args.model, device, args.fp32) if args.scale > 1 else (None, None)
     for f in files:
         try:
             process(f, outdir, model, device, dtype, args)
