@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sharpen Up Pro – free image upscaler</title>
-<meta name="claude:search" content="A free image upscaler that runs entirely in the browser. Drop in a photo, pick 2x, 3x or 4x, adjust sharpening, and compare before and after with a slider. Similar to Upscayl or an online photo enlarger, but uses Lanczos resampling, noise cleanup and halo-safe sharpening rather than AI models.">
+<meta name="claude:search" content="A free image upscaler that runs entirely in the browser. Drop in a photo, pick 2x, 3x or 4x, change, blur or remove the background with a colour wheel, add grain and textures (paper, canvas, dust, light leak, vignette), apply an automatic colour grade (auto fix, cinematic, warm, cool, vivid, film, black and white), adjust sharpening, and compare before and after with a slider. Similar to Upscayl or an online photo enlarger, but uses Lanczos resampling, noise cleanup and halo-safe sharpening rather than AI models.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap">
 <style>
@@ -50,6 +50,17 @@ cursor:pointer;box-shadow:7px 7px 0 #000;transform:rotate(1.5deg)}
 .tag{position:absolute;top:0;padding:3px 10px;background:#000;color:#ffe94d;font-weight:700;text-transform:uppercase;font-size:.8rem}
 #status{margin:18px 0 0;padding:6px 10px;background:#000;color:#b6ff3b;min-height:2em;font-weight:700}
 .note{margin-top:22px;padding:10px 12px;background:var(--page);border:4px solid #000;box-shadow:5px 5px 0 var(--sh);font-size:.88rem}
+.looks{display:flex;flex-wrap:wrap;gap:8px}
+.looks button{padding:9px 12px;border:4px solid #000;background:var(--page);color:#000;font:700 .85rem "Space Mono",monospace;cursor:pointer;box-shadow:4px 4px 0 var(--sh)}
+.looks button[aria-pressed=true]{background:#000;color:#ffe94d}
+#gwrap{margin-top:16px}
+#gprev{display:block;max-width:100%;height:auto;border:4px solid #000;box-shadow:6px 6px 0 var(--sh);background:var(--page)}
+#gwrap p{margin:8px 0 0;font-weight:700;font-size:.85rem}
+#bgwrap{margin-top:16px}
+#bgprev{display:block;max-width:100%;height:auto;border:4px solid #000;box-shadow:6px 6px 0 var(--sh)}
+#bgwrap p{margin:8px 0 0;font-weight:700;font-size:.85rem}
+#bgprev,#top{background:repeating-conic-gradient(#bbb 0 25%,#fff 0 50%) 0 0/20px 20px}
+#wheel{display:block;max-width:100%;touch-action:none;cursor:crosshair;margin-bottom:8px}
 @media (prefers-reduced-motion:reduce){.go:active{transition:none}}
 </style>
 </head>
@@ -70,12 +81,76 @@ cursor:pointer;box-shadow:7px 7px 0 #000;transform:rotate(1.5deg)}
       </div></div>
     <div class="ctl"><label id="sl">Enlarge by</label>
       <div class="seg" role="group" aria-labelledby="sl" id="scales">
+        <button type="button" data-s="1" aria-pressed="false" title="Colour grade only, no enlarging">1×</button>
         <button type="button" data-s="2" aria-pressed="true">2×</button>
         <button type="button" data-s="3" aria-pressed="false">3×</button>
         <button type="button" data-s="4" aria-pressed="false">4×</button>
         <button type="button" data-s="8" aria-pressed="false">8×</button>
       </div></div>
   </div>
+  <div class="row">
+    <div class="ctl" style="flex-basis:100%"><label id="gl">Auto colour grade</label>
+      <div class="looks" role="group" aria-labelledby="gl" id="looks">
+        <button type="button" data-l="off" aria-pressed="true">Off</button>
+        <button type="button" data-l="auto" aria-pressed="false">Auto fix</button>
+        <button type="button" data-l="cinematic" aria-pressed="false">Cinematic</button>
+        <button type="button" data-l="warm" aria-pressed="false">Warm</button>
+        <button type="button" data-l="cool" aria-pressed="false">Cool</button>
+        <button type="button" data-l="vivid" aria-pressed="false">Vivid</button>
+        <button type="button" data-l="film" aria-pressed="false">Film</button>
+        <button type="button" data-l="bw" aria-pressed="false">B&amp;W</button>
+      </div></div>
+    <div class="ctl"><label for="gs">Grade strength <output id="gsv"></output></label>
+      <input id="gs" type="range" min="0" max="100" value="80"></div>
+  </div>
+  <div id="gwrap" hidden><canvas id="gprev" aria-label="Colour grade preview"></canvas>
+    <p>Live preview of colour grade, grain and texture. Auto fix sets white balance, exposure, contrast and vibrance by itself.</p></div>
+  <div class="row">
+    <div class="ctl" style="flex-basis:100%"><label id="tl">Texture overlay</label>
+      <div class="looks" role="group" aria-labelledby="tl" id="texs">
+        <button type="button" data-t="none" aria-pressed="true">None</button>
+        <button type="button" data-t="paper" aria-pressed="false">Paper</button>
+        <button type="button" data-t="canvas" aria-pressed="false">Canvas</button>
+        <button type="button" data-t="dust" aria-pressed="false">Dust &amp; scratches</button>
+        <button type="button" data-t="leak" aria-pressed="false">Light leak</button>
+        <button type="button" data-t="vignette" aria-pressed="false">Vignette</button>
+      </div></div>
+    <div class="ctl"><label for="ga">Film grain <output id="gav"></output></label>
+      <input id="ga" type="range" min="0" max="100" value="0"></div>
+    <div class="ctl"><label for="gz">Grain size <output id="gzv"></output></label>
+      <input id="gz" type="range" min="1" max="4" step="0.5" value="1.5"></div>
+    <div class="ctl"><label for="ts">Texture strength <output id="tsv"></output></label>
+      <input id="ts" type="range" min="0" max="100" value="50"></div>
+  </div>
+  <div class="row">
+    <div class="ctl" style="flex-basis:100%"><label id="bl">Background</label>
+      <div class="looks" role="group" aria-labelledby="bl" id="bgm">
+        <button type="button" data-b="off" aria-pressed="true">Original</button>
+        <button type="button" data-b="blur" aria-pressed="false">Blur</button>
+        <button type="button" data-b="color" aria-pressed="false">Colour</button>
+        <button type="button" data-b="clear" aria-pressed="false">Remove (transparent)</button>
+      </div></div>
+    <div class="ctl"><label for="bgb">Blur amount <output id="bgbv"></output></label>
+      <input id="bgb" type="range" min="0" max="100" value="50"></div>
+    <div class="ctl"><label for="bgt">Detect tolerance <output id="bgtv"></output></label>
+      <input id="bgt" type="range" min="10" max="120" value="45"></div>
+    <div class="ctl"><label for="bgs">Edge softness <output id="bgsv"></output></label>
+      <input id="bgs" type="range" min="0" max="12" value="3"></div>
+    <div class="ctl"><label id="brl">Fix the cut-out by painting</label>
+      <div class="looks" role="group" aria-labelledby="brl" id="brs">
+        <button type="button" data-k="0" aria-pressed="true">Off</button>
+        <button type="button" data-k="1" aria-pressed="false">Keep</button>
+        <button type="button" data-k="2" aria-pressed="false">Erase</button>
+      </div>
+      <div class="looks" style="margin-top:8px"><button type="button" id="brr">Reset edits</button></div></div>
+    <div class="ctl"><label for="bz">Brush size <output id="bzv"></output></label>
+      <input id="bz" type="range" min="4" max="60" value="20"></div>
+    <div class="ctl"><label>Background colour <output id="hexv"></output></label>
+      <canvas id="wheel" width="150" height="150" aria-label="Colour wheel"></canvas>
+      <input id="wv" type="range" min="0" max="100" value="100" aria-label="Colour brightness"></div>
+  </div>
+  <div id="bgwrap" hidden><canvas id="bgprev" aria-label="Background preview"></canvas>
+    <p>Live background preview. Paint on it with Keep or Erase to fix the cut-out. Works best on plain backgrounds.</p></div>
   <div class="row">
     <div class="ctl"><label for="dn">Noise cleanup <output id="dnv"></output></label>
       <input id="dn" type="range" min="0" max="100" value="0"></div>
@@ -113,6 +188,164 @@ var fmt={dn:function(v){return v+'%'},amt:function(v){return v+'%'},rad:function
 function seg(id,fn){var bs=document.querySelectorAll('#'+id+' button');bs.forEach(function(b){b.onclick=function(){bs.forEach(function(x){x.setAttribute('aria-pressed',x===b)});fn(b)}})}
 seg('scales',function(b){scale=+b.dataset.s});
 seg('presets',function(b){var p=P[b.dataset.p];for(var k in p){$(k).value=p[k];$(k).oninput()}});
+var look='off',strength=.8,gt=0;
+function lk(o){var b={wb:1,con:.25,vib:.3,sat:1,matte:0,tgt:.47,temp:0,sh:[0,0,0],hi:[0,0,0],mono:0};for(var k in o)b[k]=o[k];return b}
+var LK={auto:lk({}),
+cinematic:lk({wb:.6,con:.45,vib:.15,sat:.95,matte:.03,tgt:.42,sh:[-12,3,12],hi:[14,5,-12]}),
+warm:lk({wb:.8,sat:1.05,temp:.06,sh:[4,0,-4],hi:[10,3,-8]}),
+cool:lk({wb:.8,temp:-.06,sh:[-4,0,6],hi:[-6,0,10]}),
+vivid:lk({con:.35,vib:.6,sat:1.15}),
+film:lk({wb:.7,con:.2,vib:.1,sat:.88,matte:.05,tgt:.46,sh:[-5,5,3],hi:[10,4,-6]}),
+bw:lk({wb:0,con:.5,tgt:.45,mono:1})};
+/* Auto grade: analyses the image, then white balance, levels, exposure, shadow lift, S-curve (per-channel LUT), then vibrance + tint per pixel */
+function grade(d,w,h,name,str){
+  var L=LK[name];if(!L||str<=0)return;
+  var step=Math.max(1,Math.floor(Math.sqrt(w*h/3e5))),x,y,i,sr=0,sg=0,sb=0,cn=0,gr=1,gg=1,gb=1;
+  if(L.wb>0){
+    for(y=0;y<h;y+=step)for(x=0;x<w;x+=step){i=(y*w+x)*4;var r=d[i],g=d[i+1],b=d[i+2],Y=.2126*r+.7152*g+.0722*b,mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+      if(Y>25&&Y<230&&(mx-mn)/Math.max(mx,1)<.6){sr+=r;sg+=g;sb+=b;cn++}}
+    if(cn>100){var av=(sr+sg+sb)/3/cn,f=function(s){return 1+(Math.min(1.33,Math.max(.75,av/Math.max(s/cn,1)))-1)*.75*L.wb};gr=f(sr);gg=f(sg);gb=f(sb)}}
+  gr*=1+L.temp;gb*=1-L.temp;var gl=.2126*gr+.7152*gg+.0722*gb;gr/=gl;gg/=gl;gb/=gl;
+  var H=new Float32Array(256),tot=0;
+  for(y=0;y<h;y+=step)for(x=0;x<w;x+=step){i=(y*w+x)*4;var v=Math.round(.2126*d[i]*gr+.7152*d[i+1]*gg+.0722*d[i+2]*gb);H[v>255?255:v]++;tot++}
+  var pc=function(q){var a=0,t=q*tot;for(var k=0;k<256;k++){a+=H[k];if(a>=t)return k}return 255};
+  var lo=Math.min(pc(.005),38),hi=Math.max(pc(.995),205),rg=hi-lo,m=0;
+  for(i=0;i<256;i++)m+=H[i]*Math.min(1,Math.max(0,(i-lo)/rg));
+  m=Math.min(.98,Math.max(.02,m/tot));
+  var gam=Math.min(1.3,Math.max(.78,1+(Math.log(L.tgt)/Math.log(m)-1)*.8)),
+  p10=Math.min(1,Math.max(0,(pc(.1)-lo)/rg)),sl=Math.min(.6,Math.max(0,(.14-p10)*3.5)),
+  G=[gr,gg,gb],T=[new Float32Array(256),new Float32Array(256),new Float32Array(256)];
+  for(var c=0;c<3;c++)for(i=0;i<256;i++){var u=Math.pow(Math.min(1,Math.max(0,(i*G[c]-lo)/rg)),gam);
+    u=Math.min(1,u*(1+sl*(1-u)*(1-u)));u+=L.con*(u*u*(3-2*u)-u);T[c][i]=(L.matte+u*(1-L.matte))*255}
+  var n=w*h*4,S=L.sat,V=L.vib,ts=L.sh,th=L.hi;
+  for(i=0;i<n;i+=4){var o0=d[i],o1=d[i+1],o2=d[i+2],r_=T[0][o0],g_=T[1][o1],b_=T[2][o2],yy=.2126*r_+.7152*g_+.0722*b_,
+    mx_=Math.max(r_,g_,b_),mn_=Math.min(r_,g_,b_),R,G2,B;
+    if(L.mono){R=G2=B=yy}else{
+      var sat=mx_?(mx_-mn_)/mx_:0,skin=r_===mx_&&g_>=b_&&(g_-b_)<.83*(mx_-mn_),sm=S*(1+V*(1-sat)*(skin?.5:1)),t=yy/255,sw_=(1-t)*(1-t),hw=t*t;
+      R=yy+(r_-yy)*sm+ts[0]*sw_+th[0]*hw;G2=yy+(g_-yy)*sm+ts[1]*sw_+th[1]*hw;B=yy+(b_-yy)*sm+ts[2]*sw_+th[2]*hw}
+    d[i]=o0+(R-o0)*str;d[i+1]=o1+(G2-o1)*str;d[i+2]=o2+(B-o2)*str}
+}
+function preview(){
+  clearTimeout(gt);gt=setTimeout(function(){
+    var gw=$('gwrap');if((look==='off'&&!(gAmt>0)&&tex==='none')||!src){gw.hidden=true;return}
+    var k=Math.min(1,800/Math.max(src.naturalWidth,src.naturalHeight)),w=Math.max(1,Math.round(src.naturalWidth*k)),h=Math.max(1,Math.round(src.naturalHeight*k)),
+    c=$('gprev'),x=c.getContext('2d');c.width=w;c.height=h;x.drawImage(src,0,0,w,h);
+    var im=x.getImageData(0,0,w,h);if(look!=='off')grade(im.data,w,h,look,strength);texture(im.data,w,h,gAmt,gSize,tex,tStr);x.putImageData(im,0,0);gw.hidden=false},60)}
+seg('looks',function(b){look=b.dataset.l;preview()});
+$('gs').oninput=function(){strength=this.value/100;$('gsv').textContent=this.value+'%';preview()};$('gs').oninput();
+var gAmt=0,gSize=1.5,tex='none',tStr=.5;
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function mkN(w,h,c,seed,gauss){var R=rng(seed),gw=Math.ceil(w/c)+2,gh=Math.ceil(h/c)+2,g=new Float32Array(gw*gh);for(var i=0;i<g.length;i++)g[i]=gauss?(R()+R()+R()-1.5)*.9:R()*2-1;return{g:g,gw:gw,c:c}}
+function ns(N,x,y){var c=N.c,fx=x/c,fy=y/c,ix=fx|0,iy=fy|0,tx=fx-ix,ty=fy-iy,g=N.g,gw=N.gw,i=iy*gw+ix,a=g[i],b=g[i+1],e=g[i+gw],f=g[i+gw+1];return a+(b-a)*tx+(e-a+(a-b+f-e)*tx)*ty}
+/* Film grain (midtone-weighted) + procedural textures. Sizes scale with image size so preview and final look alike. */
+function texture(d,w,h,ga,gs,tx,ts){
+  if(!(ga>0)&&tx==='none')return;
+  var s=Math.max(w,h)/1000,x,y,i,k,R,r,g,b,v,m,t,dx,dy,q,gc=Math.max(1,Math.round(gs*s)),
+  NG=ga>0?mkN(w,h,gc,7,1):0,P1=tx==='paper'?mkN(w,h,Math.max(1,Math.round(2*s)),11,1):0,P2=tx==='paper'?mkN(w,h,Math.max(2,Math.round(9*s)),13,0):0,k2=2*Math.PI/Math.max(3,6*s);
+  for(y=0;y<h;y++)for(x=0;x<w;x++){
+    i=(y*w+x)*4;r=d[i];g=d[i+1];b=d[i+2];v=0;m=1;
+    if(ga>0){t=(.2126*r+.7152*g+.0722*b)/255;v+=ns(NG,x,y)*ga*38*(.35+2.6*t*(1-t))}
+    if(tx==='paper')v+=(.6*ns(P1,x,y)+.5*ns(P2,x,y))*ts*30;
+    else if(tx==='canvas')v+=(Math.sin(x*k2)*Math.sin(y*k2)*.7+Math.sin((x+y)*k2*.5)*.3)*ts*26;
+    else if(tx==='vignette'){dx=(x/w-.5)*2;dy=(y/h-.5)*2;m=1-ts*.75*Math.pow((dx*dx+dy*dy)/2,1.25)}
+    else if(tx==='leak'){dx=1-x/w;dy=y/h;q=Math.max(0,1-Math.sqrt(dx*dx+dy*dy)/1.05);q=q*q*ts*.9;r+=(255-r)*q;g+=(255-g)*q*.43;b+=(255-b)*q*.2}
+    d[i]=(r+v)*m;d[i+1]=(g+v)*m;d[i+2]=(b+v)*m}
+  if(tx==='dust'){
+    R=rng(5);var cnt=Math.round(w*h/4e4*ts*.6),sc=Math.round(w/500*ts*2),cx,cy,rad,al,lt,r2,xx,yy,dd,f,j,x0,y0,len,sl,px,py,wd;
+    for(k=0;k<cnt;k++){cx=R()*w;cy=R()*h;rad=(.7+R()*1.8)*s;al=.4+R()*.5;lt=R()<.6?235:15;r2=Math.ceil(rad);
+      for(yy=Math.max(0,(cy-r2)|0);yy<Math.min(h,cy+r2);yy++)for(xx=Math.max(0,(cx-r2)|0);xx<Math.min(w,cx+r2);xx++){
+        dd=Math.hypot(xx-cx,yy-cy)/rad;if(dd>=1)continue;f=al*(1-dd*dd);j=(yy*w+xx)*4;
+        d[j]+=(lt-d[j])*f;d[j+1]+=(lt-d[j+1])*f;d[j+2]+=(lt-d[j+2])*f}}
+    for(k=0;k<sc;k++){x0=R()*w;y0=R()*h;len=h*(.1+R()*.35);sl=(R()-.5)*.08;al=.25+R()*.3;
+      for(yy=0;yy<len;yy++){py=(y0+yy)|0;for(wd=0;wd<Math.max(1,Math.round(s*.7));wd++){px=((x0+yy*sl)|0)+wd;
+        if(py<0||py>=h||px<0||px>=w)continue;j=(py*w+px)*4;d[j]+=(240-d[j])*al;d[j+1]+=(240-d[j+1])*al;d[j+2]+=(240-d[j+2])*al}}}}
+}
+seg('texs',function(b){tex=b.dataset.t;preview()});
+[['ga','gav','%',function(v){gAmt=v/100}],['gz','gzv','',function(v){gSize=+v}],['ts','tsv','%',function(v){tStr=v/100}]].forEach(function(a){
+  var e=$(a[0]);e.oninput=function(){$(a[1]).textContent=e.value+a[2];a[3](e.value);preview()};e.oninput()});
+var bgMode='off',bgBlur=50,bgTol=45,bgSoft=3,brush=0,brSize=20,bgH=0,bgS=0,bgV=1,bgCol=[255,255,255],PV=null,mw=0,mh=0,AU=null,BE=null,MK=null,BL=null,blK=-1,bt=0,at=0,painting=false;
+/* Background: auto mask from border colours (flood fill) + brush edits, feathered, then blur / colour / transparent */
+function mAt(x,y,w,h){
+  if(w===mw&&h===mh)return MK[(y*mw+x)*4];
+  var fx=Math.min(mw-1,Math.max(0,(x+.5)*mw/w-.5)),fy=Math.min(mh-1,Math.max(0,(y+.5)*mh/h-.5)),ix=fx|0,iy=fy|0,tx=fx-ix,ty=fy-iy,x1=Math.min(mw-1,ix+1),y1=Math.min(mh-1,iy+1),
+  a=MK[(iy*mw+ix)*4],b=MK[(iy*mw+x1)*4],c=MK[(y1*mw+ix)*4],d=MK[(y1*mw+x1)*4];
+  return a+(b-a)*tx+(c-a+(a-b+d-c)*tx)*ty}
+function mkMask(){
+  var n=mw*mh,A=new Uint8ClampedArray(n*4),B=new Uint8ClampedArray(n*4),i,v,r=Math.round(bgSoft);
+  for(i=0;i<n;i++){v=BE[i]===1?255:BE[i]===2?0:AU[i];A[i*4]=A[i*4+1]=A[i*4+2]=v;A[i*4+3]=255}
+  if(r>0)for(i=0;i<2;i++){pass(A,B,mw,mh,r,true);pass(B,A,mw,mh,r,false)}
+  MK=A}
+function autoMask(){
+  if(!PV)return;
+  var n=mw*mh,S=new Uint8ClampedArray(PV),T=new Uint8ClampedArray(PV.length),P=[],x,y,i,j,k,it,d,bd,bk,cs;
+  pass(S,T,mw,mh,1,true);pass(T,S,mw,mh,1,false);
+  for(x=0;x<mw;x++)P.push(x*4,((mh-1)*mw+x)*4);
+  for(y=0;y<mh;y++)P.push(y*mw*4,(y*mw+mw-1)*4);
+  var C=[0,P.length>>1,P.length>>2].map(function(q){var j=P[q];return[S[j],S[j+1],S[j+2]]});
+  for(it=0;it<8;it++){cs=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+    for(i=0;i<P.length;i++){j=P[i];bd=1e9;bk=0;
+      for(k=0;k<3;k++){d=Math.pow(S[j]-C[k][0],2)+Math.pow(S[j+1]-C[k][1],2)+Math.pow(S[j+2]-C[k][2],2);if(d<bd){bd=d;bk=k}}
+      cs[bk][0]+=S[j];cs[bk][1]+=S[j+1];cs[bk][2]+=S[j+2];cs[bk][3]++}
+    for(k=0;k<3;k++)if(cs[k][3])C[k]=[cs[k][0]/cs[k][3],cs[k][1]/cs[k][3],cs[k][2]/cs[k][3]]}
+  var K=[];for(k=0;k<3;k++)if(cs[k][3]>=.08*P.length)K.push(C[k]);if(!K.length)K.push(C[0]);
+  var t2=bgTol*bgTol,isbg=function(j){for(var k=0;k<K.length;k++){var a=S[j]-K[k][0],b=S[j+1]-K[k][1],c=S[j+2]-K[k][2];if(a*a+b*b+c*c<t2)return 1}return 0},
+  F=new Uint8Array(n),Q=new Int32Array(n),qh=0,qt=0,add=function(p){if(!F[p]&&isbg(p*4)){F[p]=1;Q[qt++]=p}};
+  for(i=0;i<P.length;i++)add(P[i]>>2);
+  while(qh<qt){var p=Q[qh++],px=p%mw;if(px>0)add(p-1);if(px<mw-1)add(p+1);if(p>=mw)add(p-mw);if(p<n-mw)add(p+mw)}
+  AU=new Uint8Array(n);for(i=0;i<n;i++)AU[i]=F[i]?0:255}
+function compose(o,w,h){
+  var i,x,y,m,r,g,b,bl=null;
+  if(bgMode==='blur'){
+    if(w===mw&&BL&&blK===bgBlur)bl=BL;else{
+      var rb=Math.max(1,Math.round(bgBlur/100*.04*Math.max(w,h))),a=new Uint8ClampedArray(o),t=new Uint8ClampedArray(o.length);
+      for(i=0;i<3;i++){pass(a,t,w,h,rb,true);pass(t,a,w,h,rb,false)}
+      bl=a;if(w===mw){BL=a;blK=bgBlur}}}
+  for(y=0;y<h;y++)for(x=0;x<w;x++){i=(y*w+x)*4;m=mAt(x,y,w,h)/255;
+    if(bgMode==='clear'){o[i+3]=o[i+3]*m;continue}
+    if(bl){r=bl[i];g=bl[i+1];b=bl[i+2]}else{r=bgCol[0];g=bgCol[1];b=bgCol[2]}
+    o[i]=r+(o[i]-r)*m;o[i+1]=g+(o[i+1]-g)*m;o[i+2]=b+(o[i+2]-b)*m}}
+function initBg(){
+  var k=Math.min(1,600/Math.max(src.naturalWidth,src.naturalHeight)),c=document.createElement('canvas'),p=$('bgprev');
+  mw=Math.max(1,Math.round(src.naturalWidth*k));mh=Math.max(1,Math.round(src.naturalHeight*k));
+  c.width=p.width=mw;c.height=p.height=mh;c.getContext('2d').drawImage(src,0,0,mw,mh);
+  PV=c.getContext('2d').getImageData(0,0,mw,mh).data;BE=new Uint8Array(mw*mh);BL=null;autoMask();renderBg()}
+function renderBg(){
+  clearTimeout(bt);bt=setTimeout(function(){
+    var wr=$('bgwrap');if(bgMode==='off'||!PV){wr.hidden=true;return}
+    mkMask();var x=$('bgprev').getContext('2d'),im=x.createImageData(mw,mh);im.data.set(PV);compose(im.data,mw,mh);x.putImageData(im,0,0);wr.hidden=false},16)}
+seg('bgm',function(b){bgMode=b.dataset.b;renderBg()});
+seg('brs',function(b){brush=+b.dataset.k;$('bgprev').style.touchAction=brush?'none':'auto';$('bgprev').style.cursor=brush?'crosshair':'default'});
+$('brr').onclick=function(){if(BE){BE.fill(0);renderBg()}};
+[['bgb','bgbv','%',function(v){bgBlur=+v}],['bgt','bgtv','',function(v){bgTol=+v;clearTimeout(at);at=setTimeout(function(){autoMask();renderBg()},80)}],['bgs','bgsv',' px',function(v){bgSoft=+v}],['bz','bzv',' px',function(v){brSize=+v}]].forEach(function(a){
+  var e=$(a[0]);e.oninput=function(){$(a[1]).textContent=e.value+a[2];a[3](e.value);if(a[0]!=='bz')renderBg()};e.oninput()});
+var bp=$('bgprev');
+function paint(ev){
+  if(!brush||!PV)return;var rc=bp.getBoundingClientRect(),cx=(ev.clientX-rc.left)*mw/rc.width,cy=(ev.clientY-rc.top)*mh/rc.height,r=brSize,x,y;
+  for(y=Math.max(0,Math.floor(cy-r));y<=Math.min(mh-1,cy+r);y++)for(x=Math.max(0,Math.floor(cx-r));x<=Math.min(mw-1,cx+r);x++)if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=r*r)BE[y*mw+x]=brush;
+  renderBg()}
+bp.addEventListener('pointerdown',function(e){if(!brush)return;painting=true;bp.setPointerCapture(e.pointerId);paint(e)});
+bp.addEventListener('pointermove',function(e){if(painting)paint(e)});
+['pointerup','pointercancel'].forEach(function(n){bp.addEventListener(n,function(){painting=false})});
+/* Colour wheel (hue = angle, saturation = distance) + brightness slider */
+var wc=$('wheel'),wx=wc.getContext('2d'),WR=75;
+function hsv(h,s,v){var f=function(n){var k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1))))};return[f(5),f(3),f(1)]}
+function drawWheel(){
+  var im=wx.createImageData(150,150),x,y,dx,dy,dd,c,i;
+  for(y=0;y<150;y++)for(x=0;x<150;x++){dx=x-WR;dy=y-WR;dd=Math.sqrt(dx*dx+dy*dy);if(dd>WR)continue;
+    c=hsv((Math.atan2(dy,dx)*180/Math.PI+360)%360,dd/WR,bgV);i=(y*150+x)*4;im.data[i]=c[0];im.data[i+1]=c[1];im.data[i+2]=c[2];im.data[i+3]=255}
+  wx.putImageData(im,0,0);var a=bgH*Math.PI/180,mx=WR+Math.cos(a)*bgS*WR,my=WR+Math.sin(a)*bgS*WR;
+  wx.lineWidth=3;wx.strokeStyle='#000';wx.beginPath();wx.arc(mx,my,7,0,7);wx.stroke();wx.strokeStyle='#fff';wx.lineWidth=1.5;wx.stroke()}
+function setCol(){
+  bgCol=hsv(bgH,bgS,bgV);$('hexv').textContent='#'+bgCol.map(function(v){return('0'+v.toString(16)).slice(-2)}).join('');drawWheel();
+  if(bgMode==='off'||bgMode==='clear')document.querySelector('#bgm [data-b=color]').click();else renderBg()}
+function pick(ev){var rc=wc.getBoundingClientRect(),dx=(ev.clientX-rc.left)*150/rc.width-WR,dy=(ev.clientY-rc.top)*150/rc.height-WR;
+  bgH=(Math.atan2(dy,dx)*180/Math.PI+360)%360;bgS=Math.min(1,Math.sqrt(dx*dx+dy*dy)/WR);setCol()}
+var wd=false;
+wc.addEventListener('pointerdown',function(e){wd=true;wc.setPointerCapture(e.pointerId);pick(e)});
+wc.addEventListener('pointermove',function(e){if(wd)pick(e)});
+['pointerup','pointercancel'].forEach(function(n){wc.addEventListener(n,function(){wd=false})});
+$('wv').oninput=function(){bgV=this.value/100;setCol()};
+bgCol=hsv(0,0,1);$('hexv').textContent='#ffffff';drawWheel();
 function setPos(){var v=cmp.value;top_.style.clipPath='inset(0 0 0 '+v+'%)';bar.style.left=v+'%'}
 cmp.oninput=setPos;
 
@@ -124,7 +357,7 @@ function load(f){
   if(!/^image\//.test(f.type)){st.textContent='That file is not an image. Choose a JPG, PNG or WebP.';return}
   var r=new FileReader();
   r.onload=function(){var im=new Image();
-    im.onload=function(){src=im;base.src=r.result;showResult(false);stage.style.display='block';go.disabled=false;
+    im.onload=function(){src=im;preview();initBg();base.src=r.result;showResult(false);stage.style.display='block';go.disabled=false;
       st.textContent=im.naturalWidth+' × '+im.naturalHeight+' px loaded. Press Upscale.'};
     im.onerror=function(){st.textContent='Could not read that image. Try another file.'};
     im.src=r.result};
@@ -195,13 +428,16 @@ go.onclick=async function(){
     var x0=c0.getContext('2d');x0.drawImage(src,0,0);
     var d=x0.getImageData(0,0,sw,sh).data,dn=+$('dn').value;
     if(dn>0)d=denoise(d,sw,sh,dn);
-    var out=await lanczos(d,sw,sh,tw,th,prog),amt=$('amt').value/100;
+    if(look!=='off')grade(d,sw,sh,look,strength);
+    var out=s===1?new Uint8ClampedArray(d):await lanczos(d,sw,sh,tw,th,prog),amt=$('amt').value/100;
     if(amt>0)await sharpen(out,tw,th,amt,+$('rad').value,+$('thr').value,prog);
+    if(bgMode!=='off'){st.textContent='Changing background…';await tick();mkMask();compose(out,tw,th)}
+    if(gAmt>0||tex!=='none'){st.textContent='Adding grain and texture…';await tick();texture(out,tw,th,gAmt,gSize,tex,tStr)}
     var c=document.createElement('canvas');c.width=tw;c.height=th;
     c.getContext('2d').putImageData(new ImageData(out,tw,th),0,0);
     top_.src=c.toDataURL('image/png');
     showResult(true);stage.style.display='block';cmp.value=50;setPos();
-    st.textContent='Done: '+tw+' × '+th+' px ('+s+'×).'+(s<scale?' Reduced from '+scale+'× to stay under 40 megapixels.':'')
+    st.textContent='Done: '+tw+' × '+th+' px ('+s+'×'+(look!=='off'?', '+look+' grade':'')+').'+(s<scale?' Reduced from '+scale+'× to stay under 40 megapixels.':'')
   }catch(e){st.textContent='This image is too large for your browser’s memory. Try a smaller image or a lower scale.'}
   go.disabled=false;
 };
